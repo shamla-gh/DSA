@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>B-Tree Visualizer</title>
+<meta name="claude:search" content="Interactive B-tree demonstration of order 3, 4 or 5. Insert, delete and search numbers and step through node splits, borrowing and merging with an explanation of each.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#17202b;--line:#bcc5d0;--blk:#202833;--hi:#e0a100;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--line:#4a5668;--blk:#05080c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--line:#4a5668;--blk:#05080c}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font:700 1.7rem Georgia,serif}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+input,button,select{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+input[type=number]{width:110px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+.go{background:var(--blk);color:#fff}
+#stage{background:var(--card);border-radius:8px;overflow:auto;min-height:300px}
+svg{display:block;margin:auto}
+#msg{border-left:5px solid var(--hi);background:var(--card);padding:10px 14px;margin:10px 0;min-height:64px}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html" style="color:inherit">Back to all data structures</a>
+<h1>B-Tree</h1>
+<div class="row">
+<input id="val" type="number" placeholder="Value" aria-label="Value">
+<button class="go" id="ins">Insert</button><button id="del">Delete</button><button id="find">Search</button>
+<button id="rnd">Insert random</button><button id="demo">Load sample</button><button id="clr">Clear</button>
+<label>Order <select id="order"><option>3</option><option selected>4</option><option>5</option></select></label>
+</div>
+<div id="stage"></div>
+<div id="msg" aria-live="polite"></div>
+<div class="row">
+<button id="prev">Previous step</button><button id="play">Play</button><button id="next">Next step</button>
+<span id="count"></span>
+<label>Speed <input id="speed" type="range" min="1" max="5" value="3"></label>
+</div>
+<h2>Rules for this order</h2>
+<ul id="rules"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const node=(k=[],c=[])=>({k,c});
+let root=node(),m=4,steps=[],at=0,timer=null;
+const max=()=>m-1,min=()=>Math.ceil(m/2)-1;
+const show=n=>`[${n.k.join(', ')}]`;
+function snap(text,...hi){
+  const copy=n=>({k:[...n.k],c:n.c.map(copy),hi:hi.includes(n)});
+  steps.push({text,tree:copy(root)});
+}
+// walk down to the node holding v, or to the leaf where it belongs
+function path(v,verb){
+  const p=[];let n=root;
+  for(;;){
+    p.push(n);
+    let i=0;while(i<n.k.length&&v>n.k[i])i++;
+    if(n.k[i]===v){snap(`${verb}: found ${v} in ${show(n)}.`,n);return{p,i,found:true}}
+    if(!n.c.length){snap(`${verb}: reached the leaf ${show(n)}.`,n);return{p,i,found:false}}
+    snap(`${verb}: ${v} is not in ${show(n)}, so follow child ${i+1}.`,n);
+    n=n.c[i];
+  }
+}
+function insert(v){
+  const{p,i,found}=path(v,'Insert');
+  if(found){snap(`${v} is already in the tree. Duplicates are not added.`,p.at(-1));return}
+  let n=p.pop();n.k.splice(i,0,v);
+  snap(`Put ${v} into the leaf in sorted position.`,n);
+  while(n.k.length>max()){
+    snap(`${show(n)} has ${n.k.length} keys, more than the maximum of ${max()}. Split it.`,n);
+    const mid=Math.floor(n.k.length/2);
+    const right=node(n.k.splice(mid+1),n.c.splice(mid+1)),up=n.k.pop();
+    let par=p.pop();
+    if(!par)par=root=node([],[n]);
+    const j=par.c.indexOf(n);
+    par.k.splice(j,0,up);par.c.splice(j+1,0,right);
+    snap(`Middle key ${up} moves up. The rest become ${show(n)} and ${show(right)}.`,par,n,right);
+    n=par;
+  }
+  snap(`${v} inserted.`);
+}
+function remove(v){
+  const{p,i,found}=path(v,'Delete');
+  if(!found){snap(`${v} is not in the tree.`);return}
+  let n=p.at(-1);
+  if(n.c.length){
+    const target=n;
+    n=n.c[i];p.push(n);
+    while(n.c.length){n=n.c.at(-1);p.push(n)}
+    const pred=n.k.pop();target.k[i]=pred;
+    snap(`${v} is in an internal node, so replace it with its predecessor ${pred}, taken from a leaf.`,target,n);
+  }else{
+    n.k.splice(i,1);
+    snap(`Remove ${v} from the leaf.`,n);
+  }
+  p.pop();
+  while(p.length&&n.k.length<min()){
+    const par=p.pop(),j=par.c.indexOf(n),L=par.c[j-1],R=par.c[j+1];
+    snap(`This node has ${n.k.length} keys, below the minimum of ${min()}.`,n);
+    if(L&&L.k.length>min()){
+      n.k.unshift(par.k[j-1]);par.k[j-1]=L.k.pop();
+      if(L.c.length)n.c.unshift(L.c.pop());
+      snap('Borrow from the left sibling: a key rotates through the parent.',L,par,n);
+    }else if(R&&R.k.length>min()){
+      n.k.push(par.k[j]);par.k[j]=R.k.shift();
+      if(R.c.length)n.c.push(R.c.shift());
+      snap('Borrow from the right sibling: a key rotates through the parent.',R,par,n);
+    }else{
+      const k=L?j-1:j,a=par.c[k],b=par.c[k+1],down=par.k.splice(k,1)[0];
+      a.k.push(down,...b.k);a.c.push(...b.c);par.c.splice(k+1,1);
+      snap(`No sibling can lend a key. Merge two siblings with ${down} from the parent into ${show(a)}.`,par,a);
+    }
+    n=par;
+  }
+  if(!root.k.length&&root.c.length){root=root.c[0];snap('The root is empty, so its only child becomes the root. The tree is one level shorter.',root)}
+  snap(`${v} deleted.`);
+}
+function draw(){
+  const s=steps[at],H=80;let x=10,depth=0,edges='',boxes='';
+  (function walk(n,d){
+    n.w=Math.max(1,n.k.length)*36;depth=Math.max(depth,d);
+    n.c.forEach(c=>walk(c,d+1));
+    if(n.c.length)n.x=(n.c[0].x+n.c[0].w/2+n.c.at(-1).x+n.c.at(-1).w/2)/2-n.w/2;
+    else{n.x=x;x+=n.w+18}
+    const y=20+d*H;
+    n.c.forEach((c,i)=>edges+=`<line x1="${n.x+i*36}" y1="${y+34}" x2="${c.x+c.w/2}" y2="${y+H}" stroke="var(--line)" stroke-width="2"/>`);
+    boxes+=`<rect x="${n.x}" y="${y}" width="${n.w}" height="34" rx="4" fill="var(--blk)" stroke="${n.hi?'var(--hi)':'var(--line)'}" stroke-width="${n.hi?5:1.5}"/>`;
+    n.k.forEach((k,i)=>boxes+=`${i?`<line x1="${n.x+i*36}" y1="${y}" x2="${n.x+i*36}" y2="${y+34}" stroke="var(--line)"/>`:''}<text x="${n.x+i*36+18}" y="${y+22}" text-anchor="middle" fill="#fff" font-size="${String(k).length>3?11:15}" font-weight="700">${k}</text>`);
+  })(s.tree,0);
+  $('stage').innerHTML=`<svg width="${Math.max(300,x)}" height="${Math.max(300,depth*H+80)}" role="img" aria-label="Current B-tree">${edges}${boxes}</svg>`;
+  $('msg').textContent=s.text;
+  $('count').textContent=`Step ${at+1} of ${steps.length}`;
+  $('prev').disabled=at===0;$('next').disabled=at===steps.length-1;
+  $('play').textContent=timer?'Pause':'Play';
+  $('rules').innerHTML=[`Each node has at most ${m} children and ${max()} keys.`,`Each node except the root has at least ${min()} key${min()>1?'s':''}.`,'Keys inside a node are kept in sorted order.','A non-leaf node with k keys has k + 1 children.','All leaves are on the same level.'].map(t=>`<li>${t}</li>`).join('');
+}
+function stop(){clearInterval(timer);timer=null}
+function play(){
+  stop();
+  if(at===steps.length-1)at=0;
+  timer=setInterval(()=>{if(at<steps.length-1)at++;if(at===steps.length-1)stop();draw()},2400-$('speed').value*400);
+  draw();
+}
+function run(op){
+  stop();
+  const raw=$('val').value.trim(),v=Number(raw);
+  if(!raw||!Number.isInteger(v)||Math.abs(v)>9999){$('msg').textContent='Enter a whole number from -9999 to 9999.';return}
+  steps=[];op(v);
+  at=0;$('val').value='';$('val').focus();
+  play();
+}
+const reset=text=>{stop();steps=[];snap(text);at=0;draw()};
+$('ins').onclick=()=>run(insert);
+$('del').onclick=()=>run(remove);
+$('find').onclick=()=>run(v=>{if(!path(v,'Search').found)snap(`${v} is not in the tree.`)});
+$('val').onkeydown=e=>{if(e.key==='Enter')run(insert)};
+$('rnd').onclick=()=>{$('val').value=1+Math.floor(Math.random()*99);run(insert)};
+$('demo').onclick=()=>{root=node();[10,20,5,6,12,30,7,17,3,25,40].forEach(insert);reset('Sample tree loaded. Try inserting 8 or deleting 10.')};
+$('clr').onclick=()=>{root=node();reset('Tree cleared.')};
+$('order').onchange=()=>{m=Number($('order').value);$('demo').click()};
+$('prev').onclick=()=>{stop();at--;draw()};
+$('next').onclick=()=>{stop();at++;draw()};
+$('play').onclick=()=>{if(timer){stop();draw()}else play()};
+$('demo').click();
+</script>
+</body>
+</html>
