@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Prim, Kruskal and Dijkstra</title>
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#17202b;--mute:#566273;--line:#bcc5d0;--red:#c8243c;--look:#b86e00;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--mute:#9ba8b8;--line:#4a5668;--red:#e0435a;--look:#f0ab3c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--mute:#9ba8b8;--line:#4a5668;--red:#e0435a;--look:#f0ab3c}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 16px}
+h1{font:700 clamp(1.7rem,5vw,2.4rem)/1.2 Georgia,serif;margin:8px 0 16px}
+a{color:var(--red)}
+button,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 14px;cursor:pointer}
+button[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+svg{width:100%;height:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+line{stroke:var(--line);stroke-width:3}
+line.look{stroke:var(--look);stroke-width:5;stroke-dasharray:9 5}
+line.pick{stroke:var(--red);stroke-width:7}
+line.no{stroke-dasharray:2 8}
+circle{fill:var(--card);stroke:var(--ink);stroke-width:2}
+circle.in{fill:var(--red);stroke:var(--red)}
+text{fill:var(--ink);font:600 16px system-ui;text-anchor:middle;dominant-baseline:central}
+text.in{fill:#fff}
+text.w{paint-order:stroke;stroke:var(--card);stroke-width:8px}
+text.d{fill:var(--look)}
+#msg{min-height:5em;border-left:4px solid var(--red);padding:4px 12px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+td,th{border:1px solid var(--line);padding:4px 10px;text-align:left}
+pre{overflow-x:auto;background:var(--card);border:1px solid var(--line);padding:12px;border-radius:8px}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html">Back to all data structures</a>
+<h1>Prim, Kruskal and Dijkstra</h1>
+<div class="row" id="tabs"></div>
+<p id="idea"></p>
+<div class="row"><label id="sl">Start vertex <select id="start"></select></label></div>
+<svg id="g" viewBox="0 0 600 330" role="img" aria-label="Weighted graph with six vertices"></svg>
+<div class="row">
+<button id="prev">Previous</button><button id="next">Next step</button><button id="play">Play</button><button id="reset">Restart</button><span id="count"></span>
+</div>
+<p>Dashed amber: being examined. Thick red: chosen. Dotted: rejected.</p>
+<p id="msg" aria-live="polite"></p>
+<div class="scroll" id="state"></div>
+<h2>Pseudocode</h2>
+<pre id="code"></pre>
+</main>
+<script>
+const P={A:[50,165],B:[200,55],C:[200,275],D:[390,55],E:[390,275],F:[550,165]};
+const E=[['A','B',4],['A','C',2],['B','C',1],['B','D',5],['C','D',8],['C','E',10],['D','E',2],['D','F',6],['E','F',3]];
+const V=Object.keys(P),$=id=>document.getElementById(id),nm=i=>E[i][0]+E[i][1];
+const table=(h,rows)=>'<table><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table>';
+const INFO={
+prim:["Prim’s algorithm builds a minimum spanning tree by growing one tree: always add the cheapest edge that connects the tree to a new vertex.",
+`tree = {start}
+while tree does not contain every vertex:
+    (u, v) = cheapest edge with u in tree, v outside
+    add v and edge (u, v) to tree
+Time: O(E log V) with a binary heap`],
+kruskal:["Kruskal’s algorithm builds a minimum spanning tree by taking edges from cheapest to most expensive, skipping any edge that would form a cycle.",
+`sort edges by weight
+make a separate set for each vertex
+for each edge (u, v):
+    if find(u) != find(v):
+        add (u, v); union(u, v)
+Time: O(E log E)`],
+dijkstra:["Dijkstra’s algorithm finds the shortest path from a start vertex to every other vertex. Weights must not be negative.",
+`dist[start] = 0, all others = ∞
+while an unvisited vertex is reachable:
+    u = unvisited vertex with smallest dist
+    mark u visited
+    for each unvisited neighbour v of u:
+        if dist[u] + w(u,v) < dist[v]:
+            dist[v] = dist[u] + w(u,v); parent[v] = u
+Time: O((V + E) log V) with a binary heap`]};
+function prim(s){
+ const inn=[s],ed={},out=[];let total=0;
+ const snap=(msg,t='')=>out.push({msg,t,inn:[...inn],ed:{...ed}});
+ snap(`Start with vertex ${s} in the tree.`);
+ while(inn.length<V.length){
+  const c=E.map((e,i)=>i).filter(i=>inn.includes(E[i][0])!=inn.includes(E[i][1])).sort((a,b)=>E[a][2]-E[b][2]);
+  c.forEach(i=>ed[i]='look');
+  const t=table(['Edge leaving the tree','Weight'],c.map(i=>[nm(i),E[i][2]]));
+  snap(`These edges join the tree {${inn.join(', ')}} to an outside vertex.`,t);
+  c.forEach(i=>delete ed[i]);
+  const b=c[0];ed[b]='pick';inn.push(inn.includes(E[b][0])?E[b][1]:E[b][0]);total+=E[b][2];
+  snap(`${nm(b)} (weight ${E[b][2]}) is the cheapest, so add it. Total so far: ${total}.`,t);
+ }
+ snap(`Done. All vertices are connected. Minimum spanning tree weight = ${total}.`);
+ return out;
+}
+function kruskal(){
+ const set={},ed={},inn=new Set(),res={},out=[];V.forEach(v=>set[v]=v);let total=0,n=0;
+ const order=E.map((e,i)=>i).sort((a,b)=>E[a][2]-E[b][2]);
+ const snap=msg=>{const g={};V.forEach(v=>(g[set[v]]=g[set[v]]||[]).push(v));
+  out.push({msg,inn:[...inn],ed:{...ed},t:'<p>Sets: '+Object.values(g).map(x=>'{'+x.join(', ')+'}').join(' ')+'</p>'+table(['Sorted edge','Weight','Result'],order.map(i=>[nm(i),E[i][2],res[i]||'waiting']))})};
+ snap('Sort all edges by weight. Each vertex starts in its own set.');
+ for(const i of order){
+  if(n==V.length-1)break;
+  const [u,v,w]=E[i];ed[i]='look';
+  snap(`Examine ${nm(i)} (weight ${w}). Are ${u} and ${v} in the same set?`);
+  if(set[u]!=set[v]){const old=set[v];V.forEach(x=>{if(set[x]==old)set[x]=set[u]});ed[i]='pick';res[i]='added';inn.add(u).add(v);total+=w;n++;
+   snap(`No, so add ${nm(i)} and merge the two sets. Total: ${total}.`);}
+  else{ed[i]='no';res[i]='rejected (cycle)';snap(`Yes. Adding ${nm(i)} would form a cycle, so reject it.`);}
+ }
+ snap(`Done after ${V.length-1} edges. Minimum spanning tree weight = ${total}.`);
+ return out;
+}
+function dijkstra(s){
+ const d={},par={},seen=[],out=[];V.forEach(v=>d[v]=Infinity);d[s]=0;
+ const show=x=>x==Infinity?'∞':x;
+ const path=v=>d[v]==Infinity?'none':v==s?s:path(E[par[v]][0]==v?E[par[v]][1]:E[par[v]][0])+' → '+v;
+ const snap=(msg,look=[])=>{const ed={};Object.values(par).forEach(i=>ed[i]='pick');look.forEach(i=>ed[i]='look');
+  out.push({msg,ed,inn:[...seen],d:{...d},t:table(['Vertex','Distance','Path so far','Visited'],V.map(v=>[v,show(d[v]),path(v),seen.includes(v)?'yes':'no']))})};
+ snap(`Distance to ${s} is 0. Every other distance starts at ∞.`);
+ while(seen.length<V.length){
+  const u=V.filter(v=>!seen.includes(v)).sort((a,b)=>d[a]-d[b])[0];
+  seen.push(u);snap(`Visit ${u}: it has the smallest distance (${d[u]}) among unvisited vertices, so that distance is final.`);
+  const look=[],notes=[];
+  E.forEach(([a,b,w],i)=>{const v=a==u?b:b==u?a:null;if(!v||seen.includes(v))return;
+   look.push(i);const x=d[u]+w;
+   if(x<d[v]){notes.push(`${v}: ${d[u]} + ${w} = ${x} beats ${show(d[v])}, update`);d[v]=x;par[v]=i}
+   else notes.push(`${v}: ${d[u]} + ${w} = ${x} is not better than ${d[v]}, keep`)});
+  if(look.length)snap(`Relax the edges from ${u}. ${notes.join('; ')}.`,look);
+ }
+ snap('Done. The red edges form the shortest-path tree.');
+ return out;
+}
+const F={prim,kruskal,dijkstra},L={prim:'Prim',kruskal:'Kruskal',dijkstra:'Dijkstra'};
+let algo='prim',steps,k=0,timer;
+function draw(){
+ const s=steps[k];let h='';
+ E.forEach(([a,b],i)=>h+=`<line x1="${P[a][0]}" y1="${P[a][1]}" x2="${P[b][0]}" y2="${P[b][1]}" class="${s.ed[i]||''}"/>`);
+ E.forEach(([a,b,w])=>h+=`<text class="w" x="${(P[a][0]+P[b][0])/2}" y="${(P[a][1]+P[b][1])/2}">${w}</text>`);
+ V.forEach(v=>{const [x,y]=P[v],c=s.inn.includes(v)?'in':'';h+=`<circle class="${c}" cx="${x}" cy="${y}" r="22"/><text class="${c}" x="${x}" y="${y}">${v}</text>`;
+  if(s.d)h+=`<text class="d" x="${x}" y="${y+(y<100?-36:38)}">${s.d[v]==Infinity?'∞':s.d[v]}</text>`});
+ $('g').innerHTML=h;$('msg').textContent=s.msg;$('state').innerHTML=s.t;
+ $('count').textContent=`Step ${k+1} of ${steps.length}`;
+ $('prev').disabled=!k;$('next').disabled=k==steps.length-1;
+}
+function stop(){clearInterval(timer);timer=0;$('play').textContent='Play'}
+function load(){stop();k=0;steps=F[algo]($('start').value);
+ $('idea').textContent=INFO[algo][0];$('code').textContent=INFO[algo][1];$('sl').hidden=algo=='kruskal';
+ [...$('tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.a==algo));draw()}
+for(const a in L){const b=document.createElement('button');b.textContent=L[a];b.dataset.a=a;b.onclick=()=>{algo=a;load()};$('tabs').append(b)}
+V.forEach(v=>$('start').add(new Option(v)));
+$('start').onchange=load;
+$('prev').onclick=()=>{stop();k--;draw()};
+$('next').onclick=()=>{stop();k++;draw()};
+$('reset').onclick=load;
+$('play').onclick=()=>{if(timer)return stop();if(k==steps.length-1)k=0;draw();$('play').textContent='Pause';
+ timer=setInterval(()=>{k++;draw();if(k==steps.length-1)stop()},1800)};
+load();
+</script>
+</body>
+</html>
