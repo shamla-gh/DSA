@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blockchain Explorer</title>
+<meta name="claude:search" content="Interactive introduction to blockchain. Explore the layered architecture, tamper with a chain of blocks, build a Merkle tree, compare block, transaction and contract data, and review open problems in blockchain data analysis.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#17202b;--line:#bcc5d0;--blk:#202833;--hi:#e0a100;--bad:#c8243c;--ok:#1f8a4c;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--line:#4a5668;--blk:#05080c;--bad:#ef5a70;--ok:#4cc483}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--line:#4a5668;--blk:#05080c;--bad:#ef5a70;--ok:#4cc483}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px}
+h1,h2{font-family:Georgia,serif;line-height:1.2}h2{margin-top:36px}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+button{cursor:pointer}button.on{background:var(--blk);color:#fff;border-color:var(--hi)}
+.stack button{display:block;width:100%;text-align:left;margin-bottom:4px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.panel,details{background:var(--card);border-radius:8px;padding:12px 16px;margin-top:10px}
+.panel{border-left:5px solid var(--hi)}
+.block{flex:1;min-width:200px;background:var(--card);border:2px solid var(--ok);border-radius:8px;padding:10px;overflow-wrap:anywhere}
+.block.bad{border-color:var(--bad)}.block input{width:100%}
+code{font-size:.9em}
+.tree{text-align:center}.tree div{display:flex;gap:6px;justify-content:center;margin:6px 0}
+.tree span,.tree button{flex:1;border:1px solid var(--line);border-radius:6px;padding:6px;font-size:.85rem;overflow-wrap:anywhere;background:var(--card)}
+.tree .hit{border:3px solid var(--hi)}
+summary{cursor:pointer;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<a href="index.html" style="color:inherit">Back to all data structures</a>
+<h1>Blockchain: structure and data</h1>
+
+<h2>Architecture</h2>
+<p>Select a layer. This is the common six-layer model.</p>
+<div class="stack" id="layers"></div><div class="panel" id="layerInfo"></div>
+
+<h2>The chain of blocks</h2>
+<p>Each block stores the previous block’s hash. Edit any block’s data and see what breaks. The hash here is a short teaching hash, not SHA-256.</p>
+<div class="row" id="chain"></div>
+<p><button id="remine">Recompute all hashes</button> <span id="state" aria-live="polite"></span></p>
+
+<h2>Merkle tree</h2>
+<p>Select a transaction to see which hashes are needed to prove it is in the block.</p>
+<div class="tree" id="merkle"></div><div class="panel" id="proof">No transaction selected.</div>
+
+<h2>Data types</h2>
+<div class="row" id="tabs"></div><div class="panel" id="typeInfo"></div>
+
+<h2>Problems in blockchain data analysis</h2>
+<div id="problems"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0).toString(16).padStart(8,'0')};
+function choices(box,out,items){
+  items.forEach(([name,html],i)=>{
+    const b=document.createElement('button');b.textContent=name;
+    b.onclick=()=>{[...$(box).children].forEach(x=>x.classList.toggle('on',x===b));$(out).innerHTML=html};
+    $(box).append(b);if(!i)b.click();
+  });
+}
+choices('layers','layerInfo',[
+['Application layer','The services people use: cryptocurrencies, supply chain tracking, digital identity, decentralised finance.'],
+['Contract layer','Smart contracts, scripts and virtual machines such as the Ethereum Virtual Machine. Code runs automatically when its conditions are met.'],
+['Incentive layer','Block rewards and transaction fees that motivate participants to secure the network.'],
+['Consensus layer','Rules by which nodes agree on the next block, such as Proof of Work, Proof of Stake and PBFT.'],
+['Network layer','A peer-to-peer network that spreads transactions and blocks, usually by gossip, and lets each node verify them.'],
+['Data layer','Blocks, hash pointers, Merkle trees, timestamps and digital signatures.']]);
+
+const data=['Alice pays Bob 5','Bob pays Carol 2','Carol pays Dan 1'],saved=[];
+const full=i=>hash((i?saved[i-1]:'00000000')+data[i]);
+const mine=()=>data.forEach((_,i)=>saved[i]=full(i));
+function check(){
+  let good=true;
+  data.forEach((_,i)=>{
+    good=good&&full(i)===saved[i];
+    $('b'+i).classList.toggle('bad',!good);
+    $('h'+i).innerHTML=`Previous: <code>${i?saved[i-1]:'00000000'}</code><br>Stored: <code>${saved[i]}</code><br>Calculated: <code>${full(i)}</code>`;
+  });
+  $('state').textContent=good?'The chain is valid.':'The chain is broken. The changed block and every block after it can no longer be trusted.';
+}
+mine();
+data.forEach((d,i)=>{
+  $('chain').insertAdjacentHTML('beforeend',`<div class="block" id="b${i}"><b>Block ${i+1}</b><input id="d${i}" aria-label="Data in block ${i+1}"><div id="h${i}"></div></div>`);
+  $('d'+i).value=d;$('d'+i).oninput=e=>{data[i]=e.target.value;check()};
+});
+$('remine').onclick=()=>{mine();check()};check();
+
+const tx=['Tx A','Tx B','Tx C','Tx D'],L=tx.map(hash),M=[hash(L[0]+L[1]),hash(L[2]+L[3])],R=hash(M[0]+M[1]);
+$('merkle').innerHTML=`<div><span id="R">Merkle root<br>${R}</span></div><div>${M.map((h,i)=>`<span id="M${i}">${h}</span>`).join('')}</div><div>${L.map((h,i)=>`<button data-i="${i}">${tx[i]}<br>${h}</button>`).join('')}</div>`;
+$('merkle').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const i=+b.dataset.i,sib=i^1,uncle=i<2?1:0;
+  const btns=$('merkle').querySelectorAll('button');
+  $('merkle').querySelectorAll('.hit').forEach(x=>x.classList.remove('hit'));
+  btns[sib].classList.add('hit');$('M'+uncle).classList.add('hit');
+  $('proof').textContent=`To prove ${tx[i]} is included, you need only the two outlined hashes: ${L[sib]} and ${M[uncle]}. Combine them with the hash of ${tx[i]} and compare the result with the root.`;
+};
+
+choices('tabs','typeInfo',[
+['Block data','<b>Header:</b> version, previous block hash, Merkle root, timestamp, difficulty target, nonce (Bitcoin fields).<br><b>Body:</b> the list of transactions.<br><b>Types:</b> integers, fixed-length byte strings (hashes), lists.'],
+['Transaction data','Transaction ID, sender inputs, receiver outputs, amount, fee, signatures.<br><b>Two models:</b> Bitcoin uses unspent transaction outputs (UTXO). Ethereum uses account balances.<br><b>Analysed as:</b> a graph of addresses and value flows.'],
+['Contract data','Contract address, bytecode, ABI, persistent storage, call traces and event logs.<br><b>Solidity types:</b> <code>bool</code>, <code>uint256</code>, <code>address</code>, <code>bytes32</code>, <code>string</code>, arrays, structs and mappings.<br><b>Ethereum structures:</b> state, storage, transaction and receipt tries (Merkle Patricia tries).']]);
+
+$('problems').innerHTML=[
+['Entity recognition','One person can control many addresses. The task is to group them, for example with common-input clustering.'],
+['Privacy leakage','Public records can be linked to real identities. Analysis must measure this risk and help reduce it.'],
+['Network profiling','Describing how nodes and transaction networks are shaped and how they change over time.'],
+['Visualisation','Networks with millions of nodes and edges are hard to draw in a readable way.'],
+['Market effect analysis','Relating on-chain activity to price movements, where correlation does not show cause.'],
+['Transaction pattern recognition','Finding typical behaviour, such as exchanges, mixers and mining pools.'],
+['Illegal behaviour detection','Spotting Ponzi schemes, phishing, money laundering and ransomware payments, often with few labelled examples.'],
+['Smart contract analysis','Finding vulnerabilities such as reentrancy, and classifying contracts when source code is not published.'],
+['Scale and access','Data is large, encoded and spread across nodes, so it must be extracted, decoded and indexed before analysis.']
+].map(([a,b])=>`<details><summary>${a}</summary><p>${b}</p></details>`).join('');
+</script>
+</body>
+</html>
