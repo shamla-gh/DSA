@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Data Structures the Interactive Way</title>
+<meta name="claude:search" content="Home page for interactive data structure demonstrations. Links to a Red-Black tree visualizer where you insert, delete and search values and step through recolouring and rotations.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#17202b;--mute:#566273;--line:#bcc5d0;--red:#c8243c;--blk:#202833;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--mute:#9ba8b8;--line:#4a5668;--red:#e0435a;--blk:#05080c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--mute:#9ba8b8;--line:#4a5668;--red:#e0435a;--blk:#05080c}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}
+main{max-width:720px;margin:auto;padding:40px 16px}
+h1{font:700 clamp(2rem,6vw,3rem)/1.15 Georgia,serif;margin:0 0 12px}
+p{color:var(--mute)}
+a{display:flex;gap:20px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:20px;margin-top:28px;color:var(--ink);text-decoration:none}
+a:hover,a:focus-visible{border-color:var(--red);outline:2px solid var(--red)}
+a strong{display:block;font-size:1.25rem}
+a span{color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+<h1>Data Structures the Interactive Way</h1>
+<p>Learn how data structures work by changing them and watching each step.</p>
+<a href="red-black-tree.html">
+<svg width="110" height="90" viewBox="0 0 110 90" aria-hidden="true">
+<path d="M55 18L25 66M55 18L85 66" stroke="var(--line)" stroke-width="3"/>
+<circle cx="55" cy="18" r="16" fill="var(--blk)" stroke="var(--line)"/><circle cx="25" cy="66" r="16" fill="var(--red)"/><circle cx="85" cy="66" r="16" fill="var(--red)"/>
+</svg>
+<div><strong>Red-Black Tree</strong><span>Insert, delete and search, with every rotation explained.</span></div>
+</a>
+</main>
+</body>
+</html>

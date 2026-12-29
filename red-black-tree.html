@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Red-Black Tree Visualizer</title>
+<meta name="claude:search" content="Interactive Red-Black tree demonstration. Insert, delete and search numbers, then step through each recolouring and rotation with an explanation. A self-balancing binary search tree visualizer for data structures study.">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef1f4;--card:#fff;--ink:#17202b;--mute:#566273;--line:#bcc5d0;--red:#c8243c;--blk:#202833;--hi:#e0a100;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--mute:#9ba8b8;--line:#4a5668;--red:#e0435a;--blk:#05080c}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121820;--card:#1b232e;--ink:#e8edf3;--mute:#9ba8b8;--line:#4a5668;--red:#e0435a;--blk:#05080c}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}
+h1{margin:0 0 12px;font:700 1.7rem Georgia,serif}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;align-items:center}
+input,button{font:inherit;padding:7px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+input[type=number]{width:110px}
+button{cursor:pointer}button:disabled{opacity:.4;cursor:default}
+.go{background:var(--blk);color:#fff}
+#stage{background:var(--card);border-radius:8px;overflow:auto;min-height:340px}
+svg{display:block;margin:auto}
+#msg{border-left:5px solid var(--hi);background:var(--card);padding:10px 14px;margin:10px 0;min-height:64px}
+ol{padding-left:20px}li{margin:3px 0}
+.ok{color:#1f8a4c}.bad{color:var(--red)}
+</style>
+</head>
+<body>
+<main>
+<p style="margin:0"><a href="index.html" style="color:inherit">Back to all data structures</a></p>
+<h1>Red-Black Tree</h1>
+<div class="row">
+<input id="val" type="number" placeholder="Value" aria-label="Value">
+<button class="go" id="ins">Insert</button><button id="del">Delete</button><button id="find">Search</button>
+<button id="rnd">Insert random</button><button id="demo">Load sample</button><button id="clr">Clear</button>
+</div>
+<div id="stage"></div>
+<div id="msg" aria-live="polite"></div>
+<div class="row">
+<button id="prev">Previous step</button><button id="play">Play</button><button id="next">Next step</button>
+<span id="count"></span>
+<label>Speed <input id="speed" type="range" min="1" max="5" value="3"></label>
+</div>
+<h2>The five rules</h2>
+<ol>
+<li>Every node is red or black.</li>
+<li>The root is black.</li>
+<li>Every empty (NIL) leaf is black.</li>
+<li>A red node has only black children.</li>
+<li>Every path from a node down to its NIL leaves has the same number of black nodes.</li>
+</ol>
+<p id="check"></p>
+<p>Together these keep the height at most 2·log₂(n+1), so search, insert and delete take O(log n) time.</p>
+</main>
+<script>
+const NIL={red:false};NIL.l=NIL.r=NIL.p=NIL;
+let root=NIL,steps=[],at=0,timer=null;
+const $=id=>document.getElementById(id);
+const copy=n=>n===NIL?null:{v:n.v,red:n.red,l:copy(n.l),r:copy(n.r)};
+const snap=(text,...hi)=>steps.push({text,tree:copy(root),hi:hi.filter(n=>n&&n!==NIL).map(n=>n.v)});
+
+function rotate(x,a,b){ // a='l' is a left rotation
+  const name=a==='l'?'Left':'Right',y=x[b];
+  x[b]=y[a];if(y[a]!==NIL)y[a].p=x;
+  y.p=x.p;
+  if(x.p===NIL)root=y;else if(x===x.p.l)x.p.l=y;else x.p.r=y;
+  y[a]=x;x.p=y;
+  snap(`${name} rotation at ${x.v}: ${y.v} moves up and ${x.v} becomes its child.`,x,y);
+}
+function path(v,verb){
+  let n=root,last=NIL;
+  while(n!==NIL){
+    if(v===n.v){snap(`${verb}: found ${v}.`,n);return{n,last}}
+    snap(`${verb}: ${v} is ${v<n.v?'less':'greater'} than ${n.v}, so go ${v<n.v?'left':'right'}.`,n);
+    last=n;n=v<n.v?n.l:n.r;
+  }
+  return{n,last};
+}
+function insert(v){
+  const f=path(v,'Insert');
+  if(f.n!==NIL){snap(`${v} is already in the tree. Duplicates are not added.`,f.n);return}
+  let z={v,red:true,l:NIL,r:NIL,p:f.last};
+  if(f.last===NIL)root=z;else f.last[v<f.last.v?'l':'r']=z;
+  snap(`Attach ${v} as a new red node.`,z);
+  while(z.p.red){
+    let p=z.p,g=p.p;
+    const a=p===g.l?'l':'r',b=a==='l'?'r':'l',u=g[b];
+    if(u.red){
+      snap(`Red parent ${p.v} and red uncle ${u.v}: recolour them black and grandparent ${g.v} red.`,z,p,u,g);
+      p.red=u.red=false;g.red=true;z=g;
+      snap(`Recoloured. Now check ${z.v} against its parent.`,z);
+    }else{
+      if(z===p[b]){
+        snap(`Uncle is black and ${z.v} forms a triangle with ${p.v} and ${g.v}. Rotate at the parent to make a line.`,z,p,g);
+        z=p;rotate(z,a,b);p=z.p;
+      }
+      p.red=false;g.red=true;
+      snap(`Uncle is black and the nodes form a line: colour ${p.v} black and ${g.v} red, then rotate at ${g.v}.`,p,g);
+      rotate(g,b,a);
+    }
+  }
+  if(root.red){root.red=false;snap('The root must be black, so recolour it.',root)}
+  snap(`${v} inserted. All rules hold.`,z);
+}
+function transplant(u,w){
+  if(u.p===NIL)root=w;else if(u===u.p.l)u.p.l=w;else u.p.r=w;
+  w.p=u.p;
+}
+function remove(v){
+  const z=path(v,'Delete').n;
+  if(z===NIL){snap(`${v} is not in the tree.`);return}
+  let y=z,wasRed=y.red,x;
+  if(z.l===NIL){x=z.r;transplant(z,x)}
+  else if(z.r===NIL){x=z.l;transplant(z,x)}
+  else{
+    y=z.r;while(y.l!==NIL)y=y.l;
+    snap(`${v} has two children. Its successor ${y.v} will take its place and colour.`,z,y);
+    wasRed=y.red;x=y.r;
+    if(y.p===z)x.p=y;
+    else{transplant(y,x);y.r=z.r;y.r.p=y}
+    transplant(z,y);y.l=z.l;y.l.p=y;y.red=z.red;
+  }
+  snap(`${v} removed.${wasRed?' A red node left its position, so black heights are unchanged.':' A black node left its position, so one path may now be short of a black node.'}`,x);
+  if(!wasRed)fix(x);
+  snap(`Delete ${v} complete. All rules hold.`);
+}
+function fix(x){
+  while(x!==root&&!x.red){
+    const p=x.p,a=x===p.l?'l':'r',b=a==='l'?'r':'l';
+    let w=p[b];
+    const here=x===NIL?`The empty ${a==='l'?'left':'right'} child of ${p.v}`:`Node ${x.v}`;
+    if(w.red){
+      snap(`${here} is "double black" and sibling ${w.v} is red: recolour and rotate at ${p.v}.`,w,p);
+      w.red=false;p.red=true;rotate(p,a,b);w=p[b];
+    }
+    if(!w.l.red&&!w.r.red){
+      snap(`${here} is "double black". Sibling ${w.v} has black children: colour it red and move the problem up to ${p.v}.`,w,p);
+      w.red=true;x=p;
+      snap(`Sibling recoloured red.`,x);
+    }else{
+      if(!w[b].red){
+        snap(`Sibling ${w.v} has a red near child only: recolour and rotate at the sibling.`,w,w[a]);
+        w[a].red=false;w.red=true;rotate(w,b,a);w=p[b];
+      }
+      snap(`Sibling ${w.v} has a red far child: give it the colour of ${p.v}, blacken ${p.v} and the far child, rotate at ${p.v}.`,w,p,w[b]);
+      w.red=p.red;p.red=false;w[b].red=false;rotate(p,a,b);x=root;
+    }
+  }
+  if(x.red){x.red=false;snap(`Colour ${x.v} black to restore the missing black.`,x)}
+}
+function draw(){
+  const s=steps[at],nodes=[];let i=0,depth=0;
+  (function walk(n,d){if(!n)return;walk(n.l,d+1);n.x=30+i++*48;n.y=34+d*68;depth=Math.max(depth,d);nodes.push(n);walk(n.r,d+1)})(s.tree,0);
+  let edges='',dots='';
+  for(const n of nodes){
+    for(const c of[n.l,n.r])if(c)edges+=`<line x1="${n.x}" y1="${n.y}" x2="${c.x}" y2="${c.y}" stroke="var(--line)" stroke-width="2"/>`;
+    const hi=s.hi.includes(n.v);
+    dots+=`<circle cx="${n.x}" cy="${n.y}" r="22" fill="var(--${n.red?'red':'blk'})" stroke="${hi?'var(--hi)':'var(--line)'}" stroke-width="${hi?5:1.5}"/><text x="${n.x}" y="${n.y+5}" text-anchor="middle" fill="#fff" font-size="${String(n.v).length>3?12:15}" font-weight="700">${n.v}</text>`;
+  }
+  const w=Math.max(300,i*48+12),h=Math.max(340,depth*68+70);
+  $('stage').innerHTML=`<svg width="${w}" height="${h}" role="img" aria-label="Current tree">${edges}${dots}${i?'':'<text x="150" y="170" text-anchor="middle" fill="var(--mute)">Insert a value to start</text>'}</svg>`;
+  $('msg').textContent=s.text;
+  $('count').textContent=`Step ${at+1} of ${steps.length}`;
+  $('prev').disabled=at===0;$('next').disabled=at===steps.length-1;
+  $('play').textContent=timer?'Pause':'Play';
+  // verify rules on the final tree of this operation
+  let ok=true;
+  (function height(n){if(!n)return 1;const a=height(n.l),b=height(n.r);if(a!==b||n.red&&((n.l&&n.l.red)||(n.r&&n.r.red)))ok=false;return a+(n.red?0:1)})(s.tree);
+  if(s.tree&&s.tree.red)ok=false;
+  $('check').className=ok?'ok':'bad';
+  $('check').textContent=ok?'This tree satisfies all the rules.':'A rule is broken at this step. The next steps repair it.';
+}
+function stop(){clearInterval(timer);timer=null}
+function play(){
+  stop();
+  if(at===steps.length-1)at=0;
+  timer=setInterval(()=>{if(at<steps.length-1)at++;if(at===steps.length-1)stop();draw()},2400-$('speed').value*400);
+  draw();
+}
+function run(op){
+  stop();
+  const raw=$('val').value.trim(),v=Number(raw);
+  if(!raw||!Number.isInteger(v)||Math.abs(v)>9999){$('msg').textContent='Enter a whole number from -9999 to 9999.';return}
+  steps=[];op(v);
+  if(!steps.length)snap(`${v} is not in the tree.`);
+  at=0;$('val').value='';$('val').focus();
+  steps.length>1?play():draw();
+}
+const reset=text=>{stop();steps=[];snap(text);at=0;draw()};
+$('ins').onclick=()=>run(insert);
+$('del').onclick=()=>run(remove);
+$('find').onclick=()=>run(v=>{if(path(v,'Search').n===NIL)snap(`Reached an empty leaf: ${v} is not in the tree.`)});
+$('val').onkeydown=e=>{if(e.key==='Enter')run(insert)};
+$('rnd').onclick=()=>{$('val').value=1+Math.floor(Math.random()*99);run(insert)};
+$('demo').onclick=()=>{root=NIL;[41,38,31,12,19,8,50,45,60].forEach(insert);reset('Sample tree loaded. Try inserting 55 or deleting 38.')};
+$('clr').onclick=()=>{root=NIL;reset('Tree cleared.')};
+$('prev').onclick=()=>{stop();at--;draw()};
+$('next').onclick=()=>{stop();at++;draw()};
+$('play').onclick=()=>{if(timer){stop();draw()}else play()};
+$('demo').click();
+</script>
+</body>
+</html>
